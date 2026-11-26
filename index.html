@@ -31,7 +31,10 @@ body {
   border-radius: 8px;
   transition: background .2s, opacity .25s;
 }
-#visor.flash { background: #222; opacity: .6; }
+#visor.flash {
+  background: #222;
+  opacity: .6;
+}
 button {
   font-size: 18px;
   padding: 12px;
@@ -73,7 +76,7 @@ th { background: #eee; }
 .tecla:active {
   transform: scale(.92);
   background: #4a90e2;
-  box-shadow: inset 0 0 12px rgba(255,255,255,.35);
+  box-shadow: inset 0 0 12px rgba(255, 255, 255, .35);
   opacity: .85;
 }
 .tecla.ok { background: #006400; }
@@ -117,6 +120,7 @@ th { background: #eee; }
 let quantidade = "";
 let dados = Object.create(null);
 
+const TAMANHO_CODIGO = 5;
 const visor = document.getElementById("visor");
 const scanner = document.getElementById("scanner");
 const lista = document.getElementById("lista");
@@ -164,10 +168,7 @@ function confirmar() {
   focarLeitor();
 }
 
-function registrarLeitura(valor) {
-  const codigo = valor.trim();
-  if (!codigo) return;
-
+function registrarLeitura(codigo) {
   const qtd = parseInt(quantidade, 10) || 1;
   dados[codigo] = (dados[codigo] || 0) + qtd;
   quantidade = "";
@@ -177,17 +178,30 @@ function registrarLeitura(valor) {
 }
 
 function concluirLeitura() {
-  const valor = scanner.value;
+  receberTexto(scanner.value);
   scanner.value = "";
-  valor.split(/[\r\n\t]+/).forEach(registrarLeitura);
 }
 
 function receberTexto(texto) {
-  const partes = texto.split(/[\r\n\t]+/);
-  if (partes.length === 1) return;
+  const partes = texto.split(/[^0-9]+/);
+  let restante = "";
 
-  scanner.value = partes.pop();
-  partes.forEach(registrarLeitura);
+  partes.forEach((parte, indice) => {
+    let inicio = 0;
+
+    while (inicio + TAMANHO_CODIGO <= parte.length) {
+      registrarLeitura(parte.slice(inicio, inicio + TAMANHO_CODIGO));
+      inicio += TAMANHO_CODIGO;
+    }
+
+    if (indice === partes.length - 1) {
+      restante = parte.slice(inicio);
+    }
+  });
+
+  if (scanner.value !== restante) {
+    scanner.value = restante;
+  }
 }
 
 document.addEventListener("keydown", evento => {
@@ -278,6 +292,7 @@ function exportarCSV() {
   link.click();
   URL.revokeObjectURL(url);
 
+  scanner.value = "";
   dados = Object.create(null);
   salvar();
   atualizarTabela();
@@ -286,6 +301,7 @@ function exportarCSV() {
 function limparTudo() {
   if (!confirm("Deseja limpar toda a listagem?")) return;
 
+  scanner.value = "";
   dados = Object.create(null);
   salvar();
   atualizarTabela();
