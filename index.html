@@ -5,80 +5,91 @@
 <title>Coletor de Estoque</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <style>
-body{
-  font-family:-apple-system,BlinkMacSystemFont,sans-serif;
-  background:#f2f2f2;
-  padding:12px;
+body {
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #f2f2f2;
+  padding: 12px;
 }
-#visor{
-  font-size:30px;
-  padding:14px;
-  background:#000;
-  color:#0f0;
-  margin-bottom:10px;
-  text-align:center;
-  border-radius:8px;
-  transition:background .2s,opacity .25s;
+#scanner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
 }
-#visor.flash{background:#222;opacity:.6}
-button{
-  font-size:18px;
-  padding:12px;
-  width:100%;
-  margin-bottom:10px;
-  border-radius:8px;
-  border:none;
+#visor {
+  font-size: 30px;
+  padding: 14px;
+  background: #000;
+  color: #0f0;
+  margin-bottom: 10px;
+  text-align: center;
+  border-radius: 8px;
+  transition: background .2s, opacity .25s;
 }
-button.export{background:#4a90e2;color:#fff}
-button.clearall{background:#8b0000;color:#fff}
-
-table{
-  width:100%;
-  background:#fff;
-  border-collapse:collapse;
+#visor.flash { background: #222; opacity: .6; }
+button {
+  font-size: 18px;
+  padding: 12px;
+  width: 100%;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  border: none;
 }
-th,td{
-  border:1px solid #ccc;
-  padding:8px;
-  font-size:16px;
-  text-align:center;
+button.export { background: #4a90e2; color: #fff; }
+button.clearall { background: #8b0000; color: #fff; }
+table {
+  width: 100%;
+  background: #fff;
+  border-collapse: collapse;
 }
-th{background:#eee}
-
-.teclado{
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
-  gap:10px;
-  margin:12px 0;
+th, td {
+  border: 1px solid #ccc;
+  padding: 8px;
+  font-size: 16px;
+  text-align: center;
 }
-.tecla{
-  background:#333;
-  color:#fff;
-  font-size:28px;
-  padding:20px;
-  border-radius:10px;
-  text-align:center;
-  user-select:none;
-  transition:transform .08s,background .15s,box-shadow .15s,opacity .15s;
+th { background: #eee; }
+.teclado {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 12px 0;
 }
-.tecla:active{
-  transform:scale(.92);
-  background:#4a90e2;
-  box-shadow:inset 0 0 12px rgba(255,255,255,.35);
-  opacity:.85;
+.tecla {
+  background: #333;
+  color: #fff;
+  font-size: 28px;
+  padding: 20px;
+  border-radius: 10px;
+  text-align: center;
+  user-select: none;
+  transition: transform .08s, background .15s, box-shadow .15s, opacity .15s;
 }
-.tecla.ok{background:#006400}
-.tecla.clear{background:#8b0000}
+.tecla:active {
+  transform: scale(.92);
+  background: #4a90e2;
+  box-shadow: inset 0 0 12px rgba(255,255,255,.35);
+  opacity: .85;
+}
+.tecla.ok { background: #006400; }
+.tecla.clear { background: #8b0000; }
 </style>
 </head>
 <body>
 
-<input id="scanner" type="text" inputmode="none" autofocus style="position:absolute;left:-1000px;">
+<textarea id="scanner" aria-label="Leitor de códigos"
+  inputmode="none" autocomplete="off" autocorrect="off"
+  autocapitalize="off" spellcheck="false" autofocus></textarea>
 
 <div id="visor">Qtd: 1</div>
 
-<button class="export" onclick="exportarCSV()">⬆️ Exportar CSV e limpar</button>
-<button class="clearall" onclick="limparTudo()">🗑 Limpar sem exportar</button>
+<button type="button" class="export" onclick="exportarCSV()">⬆️ Exportar CSV e limpar</button>
+<button type="button" class="clearall" onclick="limparTudo()">🗑 Limpar sem exportar</button>
 
 <div class="teclado">
   <div class="tecla" onclick="digitar(1)">1</div>
@@ -96,122 +107,192 @@ th{background:#eee}
 </div>
 
 <table>
-<thead>
-<tr><th>Código</th><th>Quantidade (toque p/ editar)</th></tr>
-</thead>
-<tbody id="lista"></tbody>
+  <thead>
+    <tr><th>Código</th><th>Quantidade (toque p/ editar)</th></tr>
+  </thead>
+  <tbody id="lista"></tbody>
 </table>
 
 <script>
-let quantidade="";
-let dados={};
+let quantidade = "";
+let dados = Object.create(null);
 
-const visor=document.getElementById("visor");
-const scanner=document.getElementById("scanner");
-const lista=document.getElementById("lista");
+const visor = document.getElementById("visor");
+const scanner = document.getElementById("scanner");
+const lista = document.getElementById("lista");
+const linhas = new Map();
 
-function salvar(){
-  localStorage.setItem("estoque_dados",JSON.stringify(dados));
+function salvar() {
+  localStorage.setItem("estoque_dados", JSON.stringify(dados));
 }
 
-function carregar(){
-  const s=localStorage.getItem("estoque_dados");
-  if(s){
-    dados=JSON.parse(s);
+function carregar() {
+  const salvo = localStorage.getItem("estoque_dados");
+  if (salvo) {
+    dados = Object.assign(Object.create(null), JSON.parse(salvo));
     atualizarTabela();
   }
 }
 
-function efeito(){
+function efeito() {
   visor.classList.add("flash");
-  setTimeout(()=>visor.classList.remove("flash"),150);
+  setTimeout(() => visor.classList.remove("flash"), 150);
 }
 
-function digitar(n){
-  quantidade+=n;
-  visor.innerText="Qtd: "+quantidade;
+function focarLeitor() {
+  if (document.activeElement !== scanner) {
+    scanner.focus({ preventScroll: true });
+  }
+}
+
+function digitar(n) {
+  quantidade += n;
+  visor.textContent = "Qtd: " + quantidade;
   efeito();
 }
 
-function limpar(){
-  quantidade="";
-  visor.innerText="Qtd: 1";
+function limpar() {
+  quantidade = "";
+  visor.textContent = "Qtd: 1";
   efeito();
 }
 
-function confirmar(){
-  if(quantidade==="") quantidade="1";
-  visor.innerText="Qtd: "+quantidade;
+function confirmar() {
+  if (quantidade === "") quantidade = "1";
+  visor.textContent = "Qtd: " + quantidade;
   efeito();
-  scanner.focus();
+  focarLeitor();
 }
 
-scanner.addEventListener("keydown",e=>{
-  if(e.key==="Enter"){
-    const codigo=scanner.value.trim();
-    const qtd=parseInt(quantidade)||1;
-    if(codigo){
-      dados[codigo]=(dados[codigo]||0)+qtd;
-      salvar();
-      atualizarTabela();
-    }
-    scanner.value="";
-    quantidade="";
-    visor.innerText="Qtd: 1";
-    scanner.focus();
+function registrarLeitura(valor) {
+  const codigo = valor.trim();
+  if (!codigo) return;
+
+  const qtd = parseInt(quantidade, 10) || 1;
+  dados[codigo] = (dados[codigo] || 0) + qtd;
+  quantidade = "";
+  visor.textContent = "Qtd: 1";
+  salvar();
+  atualizarLinha(codigo);
+}
+
+function concluirLeitura() {
+  const valor = scanner.value;
+  scanner.value = "";
+  valor.split(/[\r\n\t]+/).forEach(registrarLeitura);
+}
+
+function receberTexto(texto) {
+  const partes = texto.split(/[\r\n\t]+/);
+  if (partes.length === 1) return;
+
+  scanner.value = partes.pop();
+  partes.forEach(registrarLeitura);
+}
+
+document.addEventListener("keydown", evento => {
+  if (evento.key === "Enter" || evento.key === "Tab") {
+    if (evento.key === "Tab" && evento.shiftKey && !scanner.value) return;
+
+    evento.preventDefault();
+    concluirLeitura();
+    focarLeitor();
+    return;
+  }
+
+  if (evento.key.length === 1 && !evento.ctrlKey && !evento.metaKey && !evento.altKey) {
+    focarLeitor();
+  }
+}, true);
+
+scanner.addEventListener("beforeinput", evento => {
+  const quebraDeLinha =
+    evento.inputType === "insertLineBreak" || evento.inputType === "insertParagraph";
+
+  if (quebraDeLinha && evento.cancelable) {
+    evento.preventDefault();
+    concluirLeitura();
   }
 });
 
-function atualizarTabela(){
-  lista.innerHTML="";
-  for(const c in dados){
-    lista.innerHTML+=`<tr>
-      <td>${c}</td>
-      <td onclick="editarQuantidade('${c}')">${dados[c]}</td>
-    </tr>`;
+scanner.addEventListener("input", () => receberTexto(scanner.value));
+
+scanner.addEventListener("paste", evento => {
+  const texto = evento.clipboardData?.getData("text/plain");
+  if (texto && /[\r\n\t]/.test(texto)) {
+    evento.preventDefault();
+    receberTexto(scanner.value + texto);
   }
+});
+
+document.addEventListener("click", focarLeitor);
+window.addEventListener("focus", focarLeitor);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) focarLeitor();
+});
+
+function atualizarLinha(codigo) {
+  let celula = linhas.get(codigo);
+  if (!celula) {
+    const linha = lista.insertRow();
+    linha.insertCell().textContent = codigo;
+    celula = linha.insertCell();
+    celula.addEventListener("click", () => editarQuantidade(codigo));
+    linhas.set(codigo, celula);
+  }
+  celula.textContent = dados[codigo];
 }
 
-function editarQuantidade(c){
-  const n=prompt("Corrigir quantidade:",dados[c]);
-  if(n!==null && !isNaN(n) && n!==""){
-    dados[c]=parseInt(n);
+function atualizarTabela() {
+  lista.replaceChildren();
+  linhas.clear();
+  Object.keys(dados).forEach(atualizarLinha);
+}
+
+function editarQuantidade(codigo) {
+  const valor = prompt("Corrigir quantidade:", dados[codigo]);
+  if (valor !== null && !isNaN(valor) && valor !== "") {
+    dados[codigo] = parseInt(valor, 10);
     salvar();
-    atualizarTabela();
+    atualizarLinha(codigo);
   }
 }
 
-function exportarCSV(){
-  if(!Object.keys(dados).length){
+function exportarCSV() {
+  const codigos = Object.keys(dados);
+  if (!codigos.length) {
     alert("Não há dados para exportar.");
     return;
   }
-  let csv="codigo,quantidade\n";
-  for(const c in dados){
-    csv+=`"${c}",${dados[c]}\n`;
+
+  let csv = "codigo,quantidade\n";
+  for (const codigo of codigos) {
+    csv += `"${codigo.replace(/"/g, '""')}",${dados[codigo]}\n`;
   }
-  const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");
-  a.href=url;
-  a.download="estoque.csv";
-  a.click();
+
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "estoque.csv";
+  link.click();
   URL.revokeObjectURL(url);
 
-  dados={};
+  dados = Object.create(null);
   salvar();
   atualizarTabela();
 }
 
-function limparTudo(){
-  if(!confirm("Deseja limpar toda a listagem?")) return;
-  dados={};
+function limparTudo() {
+  if (!confirm("Deseja limpar toda a listagem?")) return;
+
+  dados = Object.create(null);
   salvar();
   atualizarTabela();
 }
 
 carregar();
-setInterval(()=>scanner.focus(),1000);
+focarLeitor();
 </script>
 
 </body>
